@@ -10,12 +10,16 @@ SENSITIVE_KEYS = frozenset({
     "private_key", "privatekey", "private-key",
     "token", "access_token", "refresh_token",
     "password", "secret",
+    "x-api-key", "client_secret", "session", "cookie",
 })
 
 
 def strip_secrets_processor(
     logger: Any, method_name: str | None, event_dict: dict[str, Any]
 ) -> dict[str, Any]:
+    # Note: only top-level event_dict keys are scanned. Nested dicts (e.g., raw
+    # header objects) are not traversed — callers must not pass raw header dicts
+    # to log calls; log typed fields explicitly instead.
     for key in list(event_dict.keys()):
         if key.lower() in SENSITIVE_KEYS:
             event_dict[key] = "[REDACTED]"
@@ -28,6 +32,7 @@ def configure_logging(level: str = "INFO") -> None:
         stream=sys.stdout,
         level=getattr(logging, level.upper()),
     )
+    logging.root.setLevel(getattr(logging, level.upper()))
 
     structlog.configure(
         processors=[
