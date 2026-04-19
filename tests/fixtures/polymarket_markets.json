@@ -24,5 +24,17 @@
     "category": "politics",
     "active": true,
     "closed": false
+  },
+  {
+    "id": "0xbad000",
+    "slug": "missing-question",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "outcomePrices": "[\"0.50\", \"0.50\"]",
+    "volume": "1.00",
+    "liquidity": "1.00",
+    "endDate": "2026-12-31T23:59:59Z",
+    "category": "bad",
+    "active": true,
+    "closed": false
   }
 ]
