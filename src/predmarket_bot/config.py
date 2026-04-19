@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -17,7 +19,7 @@ class Settings(BaseSettings):
     claude_monthly_usd_cap: float = Field(default=50.0, gt=0)
 
     db_path: str = Field(default="/data/predmarket.db")
-    log_level: str = Field(default="INFO")
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = Field(default="INFO")
 
     polymarket_base_url: str = Field(default="https://gamma-api.polymarket.com")
     kalshi_base_url: str = Field(default="https://trading-api.kalshi.com/trade-api/v2")

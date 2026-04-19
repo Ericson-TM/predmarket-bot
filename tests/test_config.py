@@ -1,4 +1,5 @@
 import pytest
+from pydantic import ValidationError
 from predmarket_bot.config import Settings
 
 
@@ -22,5 +23,5 @@ def test_settings_missing_required_raises(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("KALSHI_API_KEY", raising=False)
 
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         Settings()
