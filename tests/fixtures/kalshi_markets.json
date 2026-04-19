@@ -1,0 +1,35 @@
+{
+  "markets": [
+    {
+      "ticker": "BTCPRICE-26JUL",
+      "event_ticker": "BTCPRICE",
+      "title": "Will Bitcoin close above $100,000 on Jul 31, 2026?",
+      "subtitle": "BTC closing price per coinbase",
+      "yes_ask": 65,
+      "yes_bid": 63,
+      "no_ask": 37,
+      "no_bid": 35,
+      "volume": 15000,
+      "open_interest": 8500,
+      "close_time": "2026-07-31T20:00:00Z",
+      "category": "CRYPTO",
+      "status": "open"
+    },
+    {
+      "ticker": "TRUMP2028",
+      "event_ticker": "PRES2028",
+      "title": "Will Trump win 2028 US Presidential Election?",
+      "subtitle": "",
+      "yes_ask": 36,
+      "yes_bid": 34,
+      "no_ask": 66,
+      "no_bid": 64,
+      "volume": 80000,
+      "open_interest": 45000,
+      "close_time": "2028-11-06T00:00:00Z",
+      "category": "POL",
+      "status": "open"
+    }
+  ],
+  "cursor": ""
+}
