@@ -10,6 +10,8 @@ def get_engine(db_path: str) -> Engine:
         f"sqlite:///{db_path}",
         echo=False,
         future=True,
+        # check_same_thread=False is required for APScheduler's thread pool;
+        # callers must not share individual Connection objects across threads.
         connect_args={"check_same_thread": False},
     )
 
