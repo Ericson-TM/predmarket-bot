@@ -88,7 +88,7 @@ class PolymarketClient:
                 if attempt == MAX_RETRIES - 1:
                     raise
                 await self._sleep(RETRY_BACKOFF_S[attempt])
-        return []
+        raise RuntimeError("unreachable: retry loop exited without return or raise")
 
     @staticmethod
     def _parse(raw: dict[str, Any]) -> PolymarketMarket:

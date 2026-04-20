@@ -87,13 +87,22 @@ class KalshiClient:
                 return resp.json()
             except httpx.HTTPStatusError as exc:
                 status = exc.response.status_code
-                # Kalshi-specific: 401 is retryable (transient auth); 5xx retryable; other 4xx permanent
-                if status != 401 and status < 500:
+                is_last = attempt == MAX_RETRIES - 1
+                is_401 = status == 401
+                is_5xx = 500 <= status < 600
+
+                # Auth-failure: cap at 1 retry (attempt 0 → retry; attempt 1 → raise)
+                if is_401 and attempt >= 1:
                     raise
-                if attempt == MAX_RETRIES - 1:
+                # Other 4xx: never retry
+                if not is_401 and not is_5xx:
                     raise
+                # Last attempt on 5xx: raise
+                if is_last:
+                    raise
+                # Otherwise: sleep + retry
                 await self._sleep(RETRY_BACKOFF_S[attempt])
-        return {"markets": [], "cursor": ""}
+        raise RuntimeError("unreachable: retry loop exited without return or raise")
 
     @staticmethod
     def _parse(raw: dict[str, Any]) -> KalshiMarket:
@@ -112,8 +121,8 @@ class KalshiClient:
             yes_bid=_cents_to_decimal(raw.get("yes_bid")),
             no_ask=_cents_to_decimal(raw.get("no_ask")),
             no_bid=_cents_to_decimal(raw.get("no_bid")),
-            volume=float(raw["volume"]) if raw.get("volume") is not None else None,
-            open_interest=float(raw["open_interest"]) if raw.get("open_interest") is not None else None,
+            volume=float(v) if (v := raw.get("volume")) is not None else None,
+            open_interest=float(oi) if (oi := raw.get("open_interest")) is not None else None,
             end_date=raw.get("close_time"),
             raw=raw,
         )
