@@ -140,7 +140,9 @@ def _load_excluded_pairs(engine: Engine) -> set[tuple[str, str]]:
 
 def _load_market_meta(engine: Engine) -> dict[str, dict[str, Any]]:
     with engine.connect() as conn:
-        rows = conn.execute(text("SELECT id, category, end_date FROM markets")).fetchall()
+        rows = conn.execute(
+            text("SELECT id, category, end_date FROM markets WHERE is_closed = 0")
+        ).fetchall()
     return {r.id: {"category": r.category, "end_date": r.end_date} for r in rows}
 
 
@@ -158,7 +160,7 @@ def _insert_candidate(
         with engine.begin() as conn:
             result = conn.execute(
                 text(
-                    """INSERT INTO match_candidates
+                    """INSERT OR IGNORE INTO match_candidates
                     (polymarket_id, kalshi_id, classification, confidence, reasoning, model)
                     VALUES (:pm, :ks, :cls, :conf, :reason, :model)"""
                 ),
@@ -171,7 +173,17 @@ def _insert_candidate(
                     "model": model,
                 },
             )
-            return int(result.lastrowid) if result.lastrowid is not None else None
+            if result.lastrowid:
+                return int(result.lastrowid)
+            # Row already existed — fetch its id so the opportunity can still be linked
+            row = conn.execute(
+                text(
+                    "SELECT id FROM match_candidates"
+                    " WHERE polymarket_id = :pm AND kalshi_id = :ks"
+                ),
+                {"pm": pm_id, "ks": ks_id},
+            ).fetchone()
+            return int(row.id) if row else None
     except Exception:
         log.warning("matcher_insert_candidate_failed", pm=pm_id, ks=ks_id, exc_info=True)
         return None
@@ -180,8 +192,11 @@ def _insert_candidate(
 def _insert_opportunity(engine: Engine, candidate_id: int) -> None:
     # INSERT OR IGNORE: opportunities.candidate_id has a UNIQUE constraint, so if a
     # prior run already created the opportunity row, we silently skip rather than error.
-    with engine.begin() as conn:
-        conn.execute(
-            text("INSERT OR IGNORE INTO opportunities (candidate_id) VALUES (:cid)"),
-            {"cid": candidate_id},
-        )
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text("INSERT OR IGNORE INTO opportunities (candidate_id) VALUES (:cid)"),
+                {"cid": candidate_id},
+            )
+    except Exception:
+        log.warning("matcher_insert_opportunity_failed", cid=candidate_id, exc_info=True)

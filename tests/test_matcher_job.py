@@ -97,6 +97,10 @@ async def test_matcher_skips_already_classified(seeded_db):
 
     fake_claude.evaluate_pairs.assert_not_called()
 
+    with seeded_db.connect() as conn:
+        count = conn.execute(text("SELECT COUNT(*) FROM match_candidates")).scalar()
+    assert count == 1
+
 
 _TRUMP_MARKETS_SQL = (
     "INSERT INTO markets"
@@ -138,8 +142,16 @@ async def test_matcher_handles_batch_error_and_continues(seeded_db):
     )
 
     with seeded_db.connect() as conn:
-        count = conn.execute(text("SELECT COUNT(*) FROM match_candidates")).scalar()
-    assert count == 1
+        rows = conn.execute(
+            text("SELECT polymarket_id, kalshi_id FROM match_candidates")
+        ).fetchall()
+    assert len(rows) == 1
+    # Exactly one of the two candidate pairs must have survived — not both.
+    expected_pairs = {
+        ("polymarket:PM1", "kalshi:KS1"),
+        ("polymarket:PM2", "kalshi:KS3"),
+    }
+    assert (rows[0].polymarket_id, rows[0].kalshi_id) in expected_pairs
 
 
 @pytest.mark.asyncio
@@ -232,6 +244,17 @@ async def test_matcher_budget_exceeded_stops_processing(seeded_db):
 
     # Budget error stops the loop immediately — only one batch attempted
     assert fake_claude.evaluate_pairs.call_count == 1
+
+    # No partial DB state should have been persisted before the budget stop
+    with seeded_db.connect() as conn:
+        candidate_count = conn.execute(
+            text("SELECT COUNT(*) FROM match_candidates")
+        ).scalar()
+        opportunity_count = conn.execute(
+            text("SELECT COUNT(*) FROM opportunities")
+        ).scalar()
+    assert candidate_count == 0
+    assert opportunity_count == 0
 
 
 @pytest.mark.asyncio
