@@ -1,5 +1,5 @@
 from pathlib import Path
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from sqlalchemy import text
@@ -35,24 +35,26 @@ def _make_market(external_id: str = "0xabc", title: str = "Will BTC hit 100k?") 
 
 @pytest.mark.asyncio
 async def test_collector_upserts_markets_and_appends_snapshots(db_engine):
-    market = _make_market()
     mock_client = AsyncMock()
-    mock_client.fetch_open_markets.return_value = [market]
+    mock_client.fetch_open_markets.return_value = [_make_market()]
 
     await run_polymarket_collector(mock_client, db_engine)
-    await run_polymarket_collector(mock_client, db_engine)  # second run → idempotent upsert
+
+    # Run 2: mutate title to prove UPDATE branch fires
+    mock_client.fetch_open_markets.return_value = [_make_market(title="Updated Title")]
+    await run_polymarket_collector(mock_client, db_engine)
 
     with db_engine.connect() as conn:
         markets = conn.execute(text("SELECT COUNT(*) FROM markets")).scalar()
         snapshots = conn.execute(text("SELECT COUNT(*) FROM market_snapshots")).scalar()
-        category = conn.execute(
-            text("SELECT category FROM markets WHERE id=:id"),
+        title_in_db = conn.execute(
+            text("SELECT title FROM markets WHERE id=:id"),
             {"id": "polymarket:0xabc"},
         ).scalar()
 
     assert markets == 1
     assert snapshots == 2
-    assert category == "crypto"
+    assert title_in_db == "Updated Title"
 
 
 @pytest.mark.asyncio
@@ -69,18 +71,23 @@ async def test_collector_tolerates_individual_market_errors(db_engine):
     from predmarket_bot.collector import polymarket_job
 
     original = polymarket_job._upsert_market_and_snapshot
-    call_count = 0
+    _inner_call_count = 0
 
-    def patched(engine, m, captured_at):
-        nonlocal call_count
-        call_count += 1
-        if call_count == 1:
+    def _side_effect(engine, m, captured_at):
+        nonlocal _inner_call_count
+        _inner_call_count += 1
+        if _inner_call_count == 1:
             raise RuntimeError("simulated DB error for bad market")
         return original(engine, m, captured_at)
+
+    patched = MagicMock(side_effect=_side_effect)
 
     with patch.object(polymarket_job, "_upsert_market_and_snapshot", patched):
         # Should not raise — errors are isolated per market
         await run_polymarket_collector(mock_client, db_engine)
+
+    # If the patch target is ever renamed, call_count stays 0 and this fails explicitly.
+    assert patched.call_count == 2
 
     with db_engine.connect() as conn:
         count = conn.execute(text("SELECT COUNT(*) FROM markets")).scalar()
@@ -101,6 +108,18 @@ async def test_collector_raises_on_fetch_failure(db_engine):
         await run_polymarket_collector(mock_client, db_engine)
 
     # DB should be empty — nothing written before failure
+    with db_engine.connect() as conn:
+        count = conn.execute(text("SELECT COUNT(*) FROM markets")).scalar()
+    assert count == 0
+
+
+@pytest.mark.asyncio
+async def test_collector_empty_markets_no_writes(db_engine):
+    mock_client = AsyncMock()
+    mock_client.fetch_open_markets.return_value = []
+
+    await run_polymarket_collector(mock_client, db_engine)
+
     with db_engine.connect() as conn:
         count = conn.execute(text("SELECT COUNT(*) FROM markets")).scalar()
     assert count == 0

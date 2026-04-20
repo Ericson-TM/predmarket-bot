@@ -46,9 +46,10 @@ def _upsert_market_and_snapshot(engine: Engine, m: PolymarketMarket, captured_at
     Combining both writes ensures atomicity: if the snapshot insert fails, the market
     upsert is also rolled back, preventing markets from existing without any snapshot.
     """
-    now = datetime.now(UTC)
     market_id = f"polymarket:{m.external_id}"
     with engine.begin() as conn:
+        # ON CONFLICT: first_seen_at is intentionally omitted from the UPDATE list
+        # to preserve the original insert timestamp across re-observations.
         conn.execute(
             text(
                 """
@@ -56,7 +57,7 @@ def _upsert_market_and_snapshot(engine: Engine, m: PolymarketMarket, captured_at
                     (id, platform, external_id, title, subtitle, category,
                      outcomes, end_date, raw, first_seen_at, last_seen_at, is_closed)
                 VALUES (:id, 'polymarket', :ext, :title, :slug, :category, :outcomes,
-                        :end_date, :raw, :now, :now, FALSE)
+                        :end_date, :raw, :ts, :ts, FALSE)
                 ON CONFLICT(platform, external_id) DO UPDATE SET
                     title = excluded.title,
                     subtitle = excluded.subtitle,
@@ -76,7 +77,7 @@ def _upsert_market_and_snapshot(engine: Engine, m: PolymarketMarket, captured_at
                 "outcomes": json.dumps(m.outcomes),
                 "end_date": m.end_date,
                 "raw": json.dumps(m.raw),
-                "now": now,
+                "ts": captured_at,
             },
         )
         conn.execute(
