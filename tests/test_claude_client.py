@@ -11,7 +11,6 @@ from predmarket_bot.clients.claude import (
     MatchResult,
 )
 
-
 # ---------------------------------------------------------------------------
 # BudgetTracker unit tests (sync — no @pytest.mark.asyncio needed)
 # ---------------------------------------------------------------------------
@@ -20,8 +19,8 @@ from predmarket_bot.clients.claude import (
 def test_budget_tracker_allows_under_cap():
     t = BudgetTracker(daily_cap_usd=2.0, monthly_cap_usd=50.0)
     t.record_usage(1000, 500, model="claude-sonnet-4-6")
-    # Sonnet: ~$0.003 input + ~$0.0075 output = ~$0.011 total, well under cap
-    assert t.spent_today() < 2.0
+    # Sonnet: 1000 * $3/MTok + 500 * $15/MTok = $0.003 + $0.0075 = $0.0105
+    assert t.spent_today() == pytest.approx(0.0105)
 
 
 def test_budget_tracker_blocks_over_daily_cap():
@@ -38,6 +37,24 @@ def test_budget_tracker_monthly_cap():
         t.check_or_raise(
             estimated_input=100_000, estimated_output=100_000, model="claude-sonnet-4-6"
         )
+
+
+def test_compute_cost_with_cache_tokens():
+    # Anthropic billing: response.usage.input_tokens EXCLUDES cache tokens.
+    # cache_creation_input_tokens and cache_read_input_tokens are additive.
+    # Formula: input_tokens * rate + cache_write_tokens * rate * 1.25
+    #          + cache_read_tokens * rate * 0.10
+    cost = BudgetTracker._compute_cost(
+        input_tokens=100,
+        output_tokens=0,
+        cache_read_tokens=500,
+        cache_write_tokens=200,
+        model="claude-sonnet-4-6",
+    )
+    # (100 * 3.0 + 500 * 3.0 * 0.10 + 200 * 3.0 * 1.25) / 1_000_000
+    # = (300 + 150 + 750) / 1_000_000
+    # = 1200 / 1_000_000 = 0.0012
+    assert cost == pytest.approx(0.0012)
 
 
 # ---------------------------------------------------------------------------
@@ -134,3 +151,9 @@ def test_parse_response_uses_fixture(fixtures_dir: Path):
     assert results[0].confidence == 0.92
     assert results[1].classification == "no_match"
     assert results[1].pair_index == 1
+
+
+def test_parse_response_missing_results_key():
+    """_parse_response must return empty list when 'results' key is absent."""
+    results = ClaudeMatcherClient._parse_response('{"other_field": 1}')
+    assert results == []

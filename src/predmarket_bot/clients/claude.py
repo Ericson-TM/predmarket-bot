@@ -1,7 +1,6 @@
 """Claude API client for semantic market-pair matching.
 
-Uses the Anthropic Messages API with prompt caching (ephemeral) on the system
-prompt to reduce costs on repeated batch calls.
+Uses the Anthropic Messages API to evaluate batches of market pairs.
 
 Includes BudgetTracker to enforce daily/monthly USD spend caps.
 
@@ -12,15 +11,24 @@ Known Limitation — BudgetTracker.usage_history is in-memory only.
   Redis) is deferred to Phase 1.
 """
 
+import asyncio
 import json
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
 import structlog
-from anthropic import AsyncAnthropic
+from anthropic import APIConnectionError, AsyncAnthropic, RateLimitError
 
 log = structlog.get_logger()
+
+# ---------------------------------------------------------------------------
+# Retry constants
+# ---------------------------------------------------------------------------
+
+RETRY_ATTEMPTS = 3
+RETRY_BACKOFF_S = [2, 4]  # 2 delays = 3 attempts; matches Kalshi/Polymarket pattern
 
 # ---------------------------------------------------------------------------
 # Pricing table  (USD per million tokens, input/output)
@@ -128,11 +136,11 @@ class BudgetTracker:
         model: str,
     ) -> float:
         in_price, out_price = MODEL_PRICING_USD_PER_MTOK.get(model, (3.0, 15.0))
-        # Regular input = total input minus tokens handled by the cache
-        regular_input = input_tokens - cache_read_tokens - cache_write_tokens
+        # Anthropic's response.usage.input_tokens already excludes cached tokens;
+        # cache_creation_input_tokens and cache_read_input_tokens are additive, not subsets.
+        input_cost = input_tokens * in_price / 1_000_000
         cache_write_cost = cache_write_tokens * in_price * 1.25 / 1_000_000
         cache_read_cost = cache_read_tokens * in_price * 0.10 / 1_000_000
-        input_cost = regular_input * in_price / 1_000_000
         output_cost = output_tokens * out_price / 1_000_000
         return input_cost + cache_write_cost + cache_read_cost + output_cost
 
@@ -199,24 +207,30 @@ class BudgetTracker:
 
 
 class ClaudeMatcherClient:
-    """Async client that sends market pairs to Claude for semantic matching.
-
-    The system prompt is tagged with cache_control=ephemeral so that repeated
-    batch calls within the 5-minute cache TTL pay only the cache-read rate
-    (0.10x input price) instead of the full input rate.
-    """
+    """Async client that sends market pairs to Claude for semantic matching."""
 
     def __init__(
         self,
         api_key: str,
         model: str,
         budget: BudgetTracker,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:
         self._model = model
         self._budget = budget
+        self._sleep = sleep
         # api_key is passed directly to AsyncAnthropic — never stored on self
         # to avoid accidental exposure via vars(self) or debug logs.
         self._anthropic = AsyncAnthropic(api_key=api_key)
+
+    async def aclose(self) -> None:
+        await self._anthropic.close()
+
+    async def __aenter__(self) -> "ClaudeMatcherClient":
+        return self
+
+    async def __aexit__(self, *_: object) -> None:
+        await self.aclose()
 
     async def evaluate_pairs(
         self,
@@ -234,18 +248,26 @@ class ClaudeMatcherClient:
         est_output = len(pairs) * 150
         self._budget.check_or_raise(est_input, est_output, self._model)
 
-        response = await self._anthropic.messages.create(
-            model=self._model,
-            max_tokens=min(8000, len(pairs) * 300),
-            system=[
-                {
-                    "type": "text",
-                    "text": SYSTEM_PROMPT,
-                    "cache_control": {"type": "ephemeral"},
-                }
-            ],
-            messages=[{"role": "user", "content": user_content}],
-        )
+        # Prompt caching intentionally disabled in Phase 0 — the current SYSTEM_PROMPT
+        # is below Sonnet's 1024-token cache minimum, so cache_control would be a no-op.
+        # Re-enable in Task 11 when the matcher prompt module grows to include full rubric.
+        response = None
+        for attempt in range(RETRY_ATTEMPTS):
+            try:
+                response = await self._anthropic.messages.create(
+                    model=self._model,
+                    max_tokens=min(8000, len(pairs) * 300),
+                    system=SYSTEM_PROMPT,
+                    messages=[{"role": "user", "content": user_content}],
+                )
+                break
+            except (RateLimitError, APIConnectionError):
+                is_last = attempt == RETRY_ATTEMPTS - 1
+                if is_last:
+                    raise
+                await self._sleep(RETRY_BACKOFF_S[attempt])
+
+        assert response is not None  # loop always breaks or raises
 
         cost = self._budget.record_usage(
             input_tokens=response.usage.input_tokens,
@@ -293,12 +315,12 @@ class ClaudeMatcherClient:
         data: dict[str, Any] = json.loads(text)
         return [
             MatchResult(
-                pair_index=r["pair_index"],
+                pair_index=r.get("pair_index", i),
                 classification=r["classification"],
                 confidence=float(r["confidence"]),
                 similarities=r.get("similarities", []),
                 differences=r.get("differences", []),
                 reasoning=r.get("reasoning", ""),
             )
-            for r in data["results"]
+            for i, r in enumerate(data.get("results", []))
         ]
