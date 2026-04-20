@@ -1,7 +1,7 @@
 # predmarket-bot — Progress Log
 
-**Last updated:** 2026-04-19 (Tag 1, Abend)
-**Aktueller Stand:** 6 von 20 Tasks (Phase 0). Foundation + 2 API-Clients fertig.
+**Last updated:** 2026-04-20 (Tag 2)
+**Aktueller Stand:** 7 von 20 Tasks (Phase 0). Alle 3 Clients (Polymarket, Kalshi, Claude+Budget) fertig.
 
 ## Referenzen
 
@@ -20,10 +20,16 @@
 | 3: Logging (structlog + secret-strip) | ✅ DONE | `b43e139`, `2b0ca95` | Fix: structlog-reset autouse, mehr SENSITIVE_KEYS (17), shallow-scan comment |
 | 4: DB Schema + Session (SQLite WAL) | ✅ DONE | `bbd51db`, `0a5c015` | 4 Tabellen, 5 Indexes; Fix: FK-Test, check_same_thread comment |
 | 5: Polymarket Client | ✅ DONE | `3edc508`, `18d7e13` | Fix: Pattern stabilisiert (injected sleep, async ctx mgr, MAX_PAGES, 4xx no-retry) |
-| 6: Kalshi Client | 🟡 IN_PROGRESS | `b8c0697` | Implementer + Spec-Review fertig; Code-Quality-Review wurde abgebrochen |
-| 7–20 | pending | — | — |
+| 6: Kalshi Client | ✅ DONE | `b8c0697`, `54b8d0b` | Fix: 401-retry cap auf 1, unreachable fallback raus (auch polymarket.py), raw.get() konsistent, MAX_PAGES-Test |
+| 7: Claude Client + Budget | ✅ DONE | `5a58da2`, `53fce14` | Fix: Cost-Formel (Cache-Tokens nicht subtrahieren!), cache_control entfernt (Option B, defer auf Task 11), Retry-Loop für RateLimit/APIConnection, async context manager, defensive JSON parsing |
+| 8–20 | pending | — | — |
 
-**Tests:** 19 passed in 1.85s (Stand nach Task 6). Volle Suite bleibt grün nach jedem Task.
+**Tests:** 29 passed in 1.87s (Stand nach Task 7 Fix-Cycle). Volle Suite bleibt grün nach jedem Task.
+
+**Preexisting Tech Debt (nicht von Task 6 eingeführt, aber dokumentieren):**
+- 4 mypy Errors (session.py missing annotation, logging_setup.py processor Signatur, 2x `no-any-return` in Client `_fetch_page` / `_fetch_open_markets`)
+- 7 ruff Findings (u.a. unused `io.StringIO` Import in `test_logging.py`). 5 davon `--fix`-bar.
+- **Entscheidung:** erst in einem separaten Housekeeping-Task clearen, nicht scope-creep in Feature-Tasks.
 
 ## Wichtige Design-Entscheidungen (nicht aus Code ablesbar)
 
@@ -46,17 +52,23 @@
 - [ ] **Coolify-Deployment** — in Task 20 dokumentiert, aber explizit deferred ("eins nach dem anderen" — User-Feedback).
 - [ ] **Anthropic API Key für predmarket-bot** — wird ebenfalls erst bei Deployment gebraucht.
 
-## Nächster Schritt (Task 6 weitermachen)
+## Nächster Schritt (Task 8 starten)
 
-**Task 6 ist fast fertig**, nur der Code-Quality-Review-Loop fehlt:
+**Task 8: Polymarket Collector Job** (Plan ab Zeile ~1609):
+- `src/predmarket_bot/collector/polymarket_job.py`
+- Nutzt `PolymarketClient.fetch_active_markets()` → Upsert in `markets` Tabelle + Insert in `market_snapshots`
+- Scheduler läuft stündlich (APScheduler wird in Task 16 verdrahtet)
+- DB-Session via `db.session.get_engine()`, SQLAlchemy Core für Upsert (`INSERT ... ON CONFLICT DO UPDATE`)
+- Error-Handling: einzelner fehlgeschlagener Market-Parse darf nicht den ganzen Collection-Run killen
 
-1. **Code-Quality-Review dispatchen** für Task 6 Kalshi Client:
-   - Subagent: `superpowers:code-reviewer` mit Sonnet
-   - BASE_SHA: `18d7e13`, HEAD_SHA: `b8c0697`
-   - Prüffokus: Kalshi-Auth-Semantik (Bearer vs X-API-Key), 401-Retry-Kosten, Cursor-Null-Case, Pattern-Duplication zwischen Polymarket/Kalshi, Sensitive-Header-Logging
-2. Falls Findings: Fix-Cycle wie bei Tasks 1-5, dann commit.
-3. **TaskUpdate #13 auf completed**, **#14 auf in_progress**.
-4. **Task 7: Claude Matcher Client + Budget Tracker starten.**
+**Bekannte Plan-Template-Risiken (aus Tasks 5/6/7 Learnings):**
+- Strict-async Tests brauchen `@pytest.mark.asyncio`
+- Kein `self._api_key` oder sensitive-value-on-self
+- Pattern-Fidelity: injected `now()`-Callable für Tests, structured logging, async context manager
+
+## Zukunft: Prompt Caching reaktivieren
+
+In **Task 11** (Matcher Prompt Module) wird der System-Prompt mit vollständiger Rubric + Edge-Case-Beispielen wachsen. Sobald er ≥1024 Tokens ist: `cache_control={"type": "ephemeral"}` wieder auf `system=[...]` setzen (claude.py — aktueller Kommentar über `messages.create` Call erinnert daran). Dead-Code für Cache-Pricing ist bereits drin (`_compute_cost` handhabt cache_read/cache_write additiv korrekt).
 
 ## Danach: Tasks 7–20 grobe Roadmap
 
