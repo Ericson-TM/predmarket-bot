@@ -71,6 +71,12 @@ def find_candidate_pairs(
     kalshi_markets: list[MarketRef],
     excluded_pairs: set[tuple[str, str]],
 ) -> list[tuple[MarketRef, MarketRef]]:
+    """Return (polymarket, kalshi) pairs passing category/keyword/date filters.
+
+    excluded_pairs must contain (polymarket_id, kalshi_id) tuples in that order —
+    reversed tuples will silently not match. This contract must be preserved when
+    loading previously-evaluated pairs from the match_candidates table.
+    """
     results: list[tuple[MarketRef, MarketRef]] = []
 
     pm_prepped = [

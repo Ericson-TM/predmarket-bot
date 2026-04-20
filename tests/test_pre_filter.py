@@ -25,8 +25,11 @@ def test_extract_keywords_handles_punctuation():
 
 
 def test_extract_keywords_min_length_filters_single_chars():
-    result = extract_keywords("BTC 1 dollar")
+    result = extract_keywords("BTC 1 I dollar")
     assert "1" not in result
+    assert "i" not in result  # single letter also filtered
+    assert "btc" in result
+    assert "dollar" in result
 
 
 def test_map_category_kalshi_to_shared():
@@ -210,3 +213,16 @@ def test_find_candidate_pairs_skips_missing_end_date():
     ]
     pairs = find_candidate_pairs(pm, ks, excluded_pairs=set())
     assert pairs == []
+
+
+def test_find_candidate_pairs_empty_inputs():
+    """Empty market lists return empty pairs (realistic: API outage, no open markets)."""
+    ref = MarketRef(
+        id="polymarket:1",
+        title="Test",
+        category="crypto",
+        end_date=datetime(2026, 6, 30, tzinfo=UTC),
+    )
+    assert find_candidate_pairs([], [], set()) == []
+    assert find_candidate_pairs([ref], [], set()) == []
+    assert find_candidate_pairs([], [ref], set()) == []
