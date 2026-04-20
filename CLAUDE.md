@@ -17,10 +17,20 @@ Exit-Kriterien Phase 0:
 
 ## Referenzdokumente
 
-- **Spec:** `C:/Eric/docs/superpowers/specs/2026-04-19-predmarket-bot-phase0-design.md`
-- **Plan:** `C:/Eric/docs/superpowers/plans/2026-04-19-predmarket-bot-phase0.md` (20 Tasks)
+- **Spec:** `docs/phase0-spec.md`
+- **Plan:** `docs/phase0-plan.md` (20 Tasks)
 - **Progress-Log:** `docs/progress.md`
 - **Deployment-Playbook:** `DEPLOYMENT.md`
+- **Session-Logs:** `docs/sessions/YYYY-MM-DD-*.md` (pro Session geschrieben, s. unten)
+
+## Session Memory (Agent-Kontinuität)
+
+Am Ende jeder Arbeitssession an diesem Projekt schreibt der Agent eine Session-Zusammenfassung nach `docs/sessions/YYYY-MM-DD-<slug>.md` mit:
+- Was wurde gemacht (Commits, Entscheidungen, verworfene Ansätze)
+- Findings (bugs entdeckt, Plan-Template-Fehler, Design-Erkenntnisse)
+- Offene Fragen für die nächste Session
+
+Ziel: Agent lernt über Sessions hinweg aus Findings, nicht nur aus dem Code-Endzustand. Bei Session-Start: neueste Session-Datei lesen bevor gearbeitet wird.
 
 ## Workflow-Konventionen
 

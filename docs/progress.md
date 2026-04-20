@@ -6,8 +6,8 @@
 
 ## Referenzen
 
-- **Spec:** `C:/Eric/docs/superpowers/specs/2026-04-19-predmarket-bot-phase0-design.md`
-- **Plan:** `C:/Eric/docs/superpowers/plans/2026-04-19-predmarket-bot-phase0.md` (20 Tasks)
+- **Spec:** `docs/phase0-spec.md`
+- **Plan:** `docs/phase0-plan.md` (20 Tasks)
 - **Projekt-Root:** `C:/Eric/predmarket-bot/`
 - **Workflow:** Subagent-Driven Development (Plan → Implementer → Spec-Review → Code-Quality-Review → Fix-Cycle pro Task)
 - **Modellstrategie:** Opus für Controller/Planung, Sonnet für Implementer/Reviewer
