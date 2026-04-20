@@ -21,6 +21,8 @@ from typing import Any
 import structlog
 from anthropic import APIConnectionError, AsyncAnthropic, RateLimitError
 
+from predmarket_bot.matcher.prompt import build_user_content
+
 log = structlog.get_logger()
 
 # ---------------------------------------------------------------------------
@@ -243,7 +245,7 @@ class ClaudeMatcherClient:
         if not pairs:
             return []
 
-        user_content = self._build_user_content(pairs)
+        user_content = build_user_content(pairs)
         est_input = len(SYSTEM_PROMPT) // 4 + len(user_content) // 4
         est_output = len(pairs) * 150
         self._budget.check_or_raise(est_input, est_output, self._model)
@@ -286,24 +288,6 @@ class ClaudeMatcherClient:
 
         text = next((b.text for b in response.content if b.type == "text"), "")
         return self._parse_response(text)
-
-    @staticmethod
-    def _build_user_content(
-        pairs: list[tuple[str, str, dict[str, Any], dict[str, Any]]],
-    ) -> str:
-        lines = [f"Evaluate these {len(pairs)} market pairs:\n"]
-        for i, (pm_title, ks_title, pm_meta, ks_meta) in enumerate(pairs):
-            lines.append(f"--- Pair {i} ---")
-            lines.append(f"Polymarket: {pm_title}")
-            lines.append(
-                f"  category={pm_meta.get('category')}, end_date={pm_meta.get('end_date')}"
-            )
-            lines.append(f"Kalshi: {ks_title}")
-            lines.append(
-                f"  category={ks_meta.get('category')}, end_date={ks_meta.get('end_date')}"
-            )
-            lines.append("")
-        return "\n".join(lines)
 
     @staticmethod
     def _parse_response(text: str) -> list[MatchResult]:
