@@ -4,14 +4,27 @@ from typing import Any
 
 import structlog
 
-SENSITIVE_KEYS = frozenset({
-    "api_key", "apikey", "api-key",
-    "authorization", "auth",
-    "private_key", "privatekey", "private-key",
-    "token", "access_token", "refresh_token",
-    "password", "secret",
-    "x-api-key", "client_secret", "session", "cookie",
-})
+SENSITIVE_KEYS = frozenset(
+    {
+        "api_key",
+        "apikey",
+        "api-key",
+        "authorization",
+        "auth",
+        "private_key",
+        "privatekey",
+        "private-key",
+        "token",
+        "access_token",
+        "refresh_token",
+        "password",
+        "secret",
+        "x-api-key",
+        "client_secret",
+        "session",
+        "cookie",
+    }
+)
 
 
 def strip_secrets_processor(
@@ -42,9 +55,7 @@ def configure_logging(level: str = "INFO") -> None:
             strip_secrets_processor,
             structlog.processors.JSONRenderer(),
         ],
-        wrapper_class=structlog.make_filtering_bound_logger(
-            getattr(logging, level.upper())
-        ),
+        wrapper_class=structlog.make_filtering_bound_logger(getattr(logging, level.upper())),
         logger_factory=structlog.PrintLoggerFactory(),
         cache_logger_on_first_use=True,
     )

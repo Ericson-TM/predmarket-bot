@@ -32,12 +32,52 @@ CATEGORY_MAPPING: dict[str, dict[str, str]] = {
     },
 }
 
-STOPWORDS = frozenset({
-    "a", "an", "the", "will", "be", "by", "on", "at", "in", "of", "to", "for",
-    "and", "or", "but", "is", "are", "was", "were", "does", "did", "do", "this",
-    "that", "it", "as", "with", "from", "than", "then", "so", "if", "when",
-    "what", "which", "who", "whom", "how", "why", "any", "some", "all",
-})
+STOPWORDS = frozenset(
+    {
+        "a",
+        "an",
+        "the",
+        "will",
+        "be",
+        "by",
+        "on",
+        "at",
+        "in",
+        "of",
+        "to",
+        "for",
+        "and",
+        "or",
+        "but",
+        "is",
+        "are",
+        "was",
+        "were",
+        "does",
+        "did",
+        "do",
+        "this",
+        "that",
+        "it",
+        "as",
+        "with",
+        "from",
+        "than",
+        "then",
+        "so",
+        "if",
+        "when",
+        "what",
+        "which",
+        "who",
+        "whom",
+        "how",
+        "why",
+        "any",
+        "some",
+        "all",
+    }
+)
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+")
 
@@ -51,11 +91,7 @@ def map_category(raw: str | None, platform: str) -> str | None:
     if not raw:
         return None
     mapping = CATEGORY_MAPPING.get(platform, {})
-    return (
-        mapping.get(raw)
-        or mapping.get(raw.upper())
-        or mapping.get(raw.lower())
-    )
+    return mapping.get(raw) or mapping.get(raw.upper()) or mapping.get(raw.lower())
 
 
 @dataclass(frozen=True)
@@ -84,8 +120,7 @@ def find_candidate_pairs(
         for m in polymarket_markets
     ]
     ks_prepped = [
-        (m, map_category(m.category, "kalshi"), extract_keywords(m.title))
-        for m in kalshi_markets
+        (m, map_category(m.category, "kalshi"), extract_keywords(m.title)) for m in kalshi_markets
     ]
 
     for pm, pm_cat, pm_kw in pm_prepped:

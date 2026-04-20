@@ -26,12 +26,8 @@ def build_user_content(
     for i, (pm_title, ks_title, pm_meta, ks_meta) in enumerate(pairs):
         lines.append(f"--- Pair {i} ---")
         lines.append(f"Polymarket: {pm_title}")
-        lines.append(
-            f"  category={pm_meta.get('category')}, end_date={pm_meta.get('end_date')}"
-        )
+        lines.append(f"  category={pm_meta.get('category')}, end_date={pm_meta.get('end_date')}")
         lines.append(f"Kalshi: {ks_title}")
-        lines.append(
-            f"  category={ks_meta.get('category')}, end_date={ks_meta.get('end_date')}"
-        )
+        lines.append(f"  category={ks_meta.get('category')}, end_date={ks_meta.get('end_date')}")
         lines.append("")
     return "\n".join(lines)

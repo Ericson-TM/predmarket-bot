@@ -57,13 +57,10 @@ async def test_matcher_creates_candidates_and_opportunities(seeded_db):
     with seeded_db.connect() as conn:
         candidates = conn.execute(
             text(
-                "SELECT polymarket_id, kalshi_id, classification, confidence"
-                " FROM match_candidates"
+                "SELECT polymarket_id, kalshi_id, classification, confidence FROM match_candidates"
             )
         ).fetchall()
-        opportunities = conn.execute(
-            text("SELECT candidate_id FROM opportunities")
-        ).fetchall()
+        opportunities = conn.execute(text("SELECT candidate_id FROM opportunities")).fetchall()
 
     assert len(candidates) == 1
     assert candidates[0].polymarket_id == "polymarket:PM1"
@@ -178,12 +175,8 @@ async def test_matcher_low_confidence_match_no_opportunity(seeded_db):
     )
 
     with seeded_db.connect() as conn:
-        candidate_count = conn.execute(
-            text("SELECT COUNT(*) FROM match_candidates")
-        ).scalar()
-        opportunity_count = conn.execute(
-            text("SELECT COUNT(*) FROM opportunities")
-        ).scalar()
+        candidate_count = conn.execute(text("SELECT COUNT(*) FROM match_candidates")).scalar()
+        opportunity_count = conn.execute(text("SELECT COUNT(*) FROM opportunities")).scalar()
 
     assert candidate_count == 1
     assert opportunity_count == 0
@@ -214,12 +207,8 @@ async def test_matcher_uncertain_classification_no_opportunity(seeded_db):
     )
 
     with seeded_db.connect() as conn:
-        candidate_count = conn.execute(
-            text("SELECT COUNT(*) FROM match_candidates")
-        ).scalar()
-        opportunity_count = conn.execute(
-            text("SELECT COUNT(*) FROM opportunities")
-        ).scalar()
+        candidate_count = conn.execute(text("SELECT COUNT(*) FROM match_candidates")).scalar()
+        opportunity_count = conn.execute(text("SELECT COUNT(*) FROM opportunities")).scalar()
 
     assert candidate_count == 1
     assert opportunity_count == 0
@@ -247,12 +236,8 @@ async def test_matcher_budget_exceeded_stops_processing(seeded_db):
 
     # No partial DB state should have been persisted before the budget stop
     with seeded_db.connect() as conn:
-        candidate_count = conn.execute(
-            text("SELECT COUNT(*) FROM match_candidates")
-        ).scalar()
-        opportunity_count = conn.execute(
-            text("SELECT COUNT(*) FROM opportunities")
-        ).scalar()
+        candidate_count = conn.execute(text("SELECT COUNT(*) FROM match_candidates")).scalar()
+        opportunity_count = conn.execute(text("SELECT COUNT(*) FROM opportunities")).scalar()
     assert candidate_count == 0
     assert opportunity_count == 0
 
@@ -289,12 +274,8 @@ async def test_matcher_invalid_pair_index_is_skipped(seeded_db):
     )
 
     with seeded_db.connect() as conn:
-        candidate_count = conn.execute(
-            text("SELECT COUNT(*) FROM match_candidates")
-        ).scalar()
-        opportunity_count = conn.execute(
-            text("SELECT COUNT(*) FROM opportunities")
-        ).scalar()
+        candidate_count = conn.execute(text("SELECT COUNT(*) FROM match_candidates")).scalar()
+        opportunity_count = conn.execute(text("SELECT COUNT(*) FROM opportunities")).scalar()
 
     # Only the valid pair_index=0 result is persisted
     assert candidate_count == 1

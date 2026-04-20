@@ -76,9 +76,7 @@ async def test_fetch_retries_on_5xx():
 @pytest.mark.asyncio
 @respx.mock
 async def test_fetch_raises_after_max_retries():
-    respx.get("https://gamma-api.polymarket.com/markets").mock(
-        return_value=httpx.Response(503)
-    )
+    respx.get("https://gamma-api.polymarket.com/markets").mock(return_value=httpx.Response(503))
     async with PolymarketClient(
         base_url="https://gamma-api.polymarket.com", sleep=_no_sleep
     ) as client:

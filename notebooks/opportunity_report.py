@@ -56,15 +56,17 @@ def main() -> None:
             ks_snaps = _load_snapshots(conn, row.kalshi_id)
             peak_pct, peak_at = compute_peak_spread(pm_snaps, ks_snaps)
             profitable = is_profitable_after_fees(peak_pct, POSITION_USD)
-            rows.append({
-                "candidate_id": row.id,
-                "pm_title": row.pm_title[:60],
-                "ks_title": row.ks_title[:60],
-                "confidence": row.confidence,
-                "peak_spread_pct": round(peak_pct, 2),
-                "profitable": profitable,
-                "peak_at": peak_at,
-            })
+            rows.append(
+                {
+                    "candidate_id": row.id,
+                    "pm_title": row.pm_title[:60],
+                    "ks_title": row.ks_title[:60],
+                    "confidence": row.confidence,
+                    "peak_spread_pct": round(peak_pct, 2),
+                    "profitable": profitable,
+                    "peak_at": peak_at,
+                }
+            )
 
     report = pd.DataFrame(rows).sort_values("peak_spread_pct", ascending=False)
     print("\n=== Top 20 Opportunities ===")

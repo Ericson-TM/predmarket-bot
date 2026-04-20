@@ -1,7 +1,7 @@
 # predmarket-bot — Progress Log
 
 **Last updated:** 2026-04-20 (Tag 2)
-**Aktueller Stand:** 7 von 20 Tasks (Phase 0). Alle 3 Clients (Polymarket, Kalshi, Claude+Budget) fertig.
+**Aktueller Stand:** 12 von 20 Tasks (Phase 0). Clients + Collectors + Matcher-Pipeline (Pre-Filter, Prompt, Job) fertig.
 
 ## Referenzen
 
@@ -22,9 +22,14 @@
 | 5: Polymarket Client | ✅ DONE | `3edc508`, `18d7e13` | Fix: Pattern stabilisiert (injected sleep, async ctx mgr, MAX_PAGES, 4xx no-retry) |
 | 6: Kalshi Client | ✅ DONE | `b8c0697`, `54b8d0b` | Fix: 401-retry cap auf 1, unreachable fallback raus (auch polymarket.py), raw.get() konsistent, MAX_PAGES-Test |
 | 7: Claude Client + Budget | ✅ DONE | `5a58da2`, `53fce14` | Fix: Cost-Formel (Cache-Tokens nicht subtrahieren!), cache_control entfernt (Option B, defer auf Task 11), Retry-Loop für RateLimit/APIConnection, async context manager, defensive JSON parsing |
-| 8–20 | pending | — | — |
+| 8: Polymarket Collector Job | ✅ DONE | (Task 8) | Atomic upsert + snapshot in einer Transaction, injected `captured_at`, exc_info=True auf Errors, Update-Path im Test verifiziert |
+| 9: Kalshi Collector Job | ✅ DONE | `591edf4` | Mirror von Task 8 für Kalshi (subtitle vs slug, open_interest, hardcoded Yes/No, midpoint calc) |
+| 10: Matcher Pre-Filter | ✅ DONE | `4e716d9`, `0e5a274` | DATE_WINDOW=14d, CATEGORY_MAPPING (Kalshi UPPER→lowercase), STOPWORDS frozenset, MarketRef frozen dataclass, excluded_pairs als (pm_id, ks_id) |
+| 11: Matcher Prompt Module | ✅ DONE | `441ce39` | Einfache Extraktion von `build_user_content` nach matcher/prompt.py (shared zwischen Claude-Client und Task 12 Job) |
+| 12: Matcher Job Orchestration | ✅ DONE | `d1a38a5`, `701ad61` | Fix: INSERT OR IGNORE + SELECT-fallback in `_insert_candidate` (C1), Market-Meta scoped auf is_closed=0, `_insert_opportunity` try/except, test-strengthening (DB-count + survivor-identity + no-partial-state) |
+| 13–20 | pending | — | — |
 
-**Tests:** 29 passed in 1.87s (Stand nach Task 7 Fix-Cycle). Volle Suite bleibt grün nach jedem Task.
+**Tests:** 60 passed (Stand nach Task 12 Fix-Cycle). Volle Suite bleibt grün nach jedem Task.
 
 **Preexisting Tech Debt (nicht von Task 6 eingeführt, aber dokumentieren):**
 - 4 mypy Errors (session.py missing annotation, logging_setup.py processor Signatur, 2x `no-any-return` in Client `_fetch_page` / `_fetch_open_markets`)
@@ -52,14 +57,13 @@
 - [ ] **Coolify-Deployment** — in Task 20 dokumentiert, aber explizit deferred ("eins nach dem anderen" — User-Feedback).
 - [ ] **Anthropic API Key für predmarket-bot** — wird ebenfalls erst bei Deployment gebraucht.
 
-## Nächster Schritt (Task 8 starten)
+## Nächster Schritt (Task 13 starten)
 
-**Task 8: Polymarket Collector Job** (Plan ab Zeile ~1609):
-- `src/predmarket_bot/collector/polymarket_job.py`
-- Nutzt `PolymarketClient.fetch_active_markets()` → Upsert in `markets` Tabelle + Insert in `market_snapshots`
-- Scheduler läuft stündlich (APScheduler wird in Task 16 verdrahtet)
-- DB-Session via `db.session.get_engine()`, SQLAlchemy Core für Upsert (`INSERT ... ON CONFLICT DO UPDATE`)
-- Error-Handling: einzelner fehlgeschlagener Market-Parse darf nicht den ganzen Collection-Run killen
+**Task 13: Analyzer (spread + fees)**:
+- `src/predmarket_bot/analyzer/opportunity.py`
+- Berechnet Spread und Netto-Gewinn nach Fees für jede `opportunity`-Row
+- Schema: opportunities bekommen Felder wie `spread`, `net_profit` (oder in separater Analyzer-Tabelle?)
+- Plan in `C:/Eric/docs/superpowers/plans/2026-04-19-predmarket-bot-phase0.md` konsultieren für genaue Signatur
 
 **Bekannte Plan-Template-Risiken (aus Tasks 5/6/7 Learnings):**
 - Strict-async Tests brauchen `@pytest.mark.asyncio`

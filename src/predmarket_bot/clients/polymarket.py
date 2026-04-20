@@ -69,7 +69,11 @@ class PolymarketClient:
                 break
             offset += PAGE_SIZE
         else:
-            log.warning("polymarket_pagination_ceiling_hit", max_pages=MAX_PAGES, markets=len(results))
+            log.warning(
+                "polymarket_pagination_ceiling_hit",
+                max_pages=MAX_PAGES,
+                markets=len(results),
+            )
         return results
 
     async def _fetch_page(self, offset: int) -> list[dict[str, Any]]:
@@ -92,7 +96,9 @@ class PolymarketClient:
 
     @staticmethod
     def _parse(raw: dict[str, Any]) -> PolymarketMarket:
-        outcomes = json.loads(raw["outcomes"]) if isinstance(raw["outcomes"], str) else raw["outcomes"]
+        outcomes = (
+            json.loads(raw["outcomes"]) if isinstance(raw["outcomes"], str) else raw["outcomes"]
+        )
         prices_raw = raw.get("outcomePrices", "[]")
         prices = json.loads(prices_raw) if isinstance(prices_raw, str) else prices_raw
 

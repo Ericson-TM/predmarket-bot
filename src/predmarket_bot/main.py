@@ -47,30 +47,56 @@ async def main() -> None:
 
         scheduler = AsyncIOScheduler(timezone="UTC")
         scheduler.add_job(
-            run_polymarket_collector, CronTrigger(minute=3),
-            args=[pm_client, engine], id="pm_collector", max_instances=1, coalesce=True,
+            run_polymarket_collector,
+            CronTrigger(minute=3),
+            args=[pm_client, engine],
+            id="pm_collector",
+            max_instances=1,
+            coalesce=True,
         )
         scheduler.add_job(
-            run_kalshi_collector, CronTrigger(minute=7),
-            args=[ks_client, engine], id="ks_collector", max_instances=1, coalesce=True,
+            run_kalshi_collector,
+            CronTrigger(minute=7),
+            args=[ks_client, engine],
+            id="ks_collector",
+            max_instances=1,
+            coalesce=True,
         )
         scheduler.add_job(
-            mark_closed_markets, CronTrigger(minute=0),
-            args=[engine], id="mark_closed", max_instances=1, coalesce=True,
+            mark_closed_markets,
+            CronTrigger(minute=0),
+            args=[engine],
+            id="mark_closed",
+            max_instances=1,
+            coalesce=True,
         )
         scheduler.add_job(
-            heartbeat, CronTrigger(minute="*/15"),
-            id="heartbeat", max_instances=1, coalesce=True,
+            heartbeat,
+            CronTrigger(minute="*/15"),
+            id="heartbeat",
+            max_instances=1,
+            coalesce=True,
         )
         scheduler.add_job(
-            check_integrity, CronTrigger(hour=3, minute=15),
-            args=[engine], id="integrity_check", max_instances=1,
+            check_integrity,
+            CronTrigger(hour=3, minute=15),
+            args=[engine],
+            id="integrity_check",
+            max_instances=1,
         )
         scheduler.add_job(
-            run_matcher, CronTrigger(hour=4, minute=30),
-            args=[engine, claude, settings.matcher_batch_size,
-                  settings.matcher_confidence_threshold, settings.claude_model],
-            id="matcher", max_instances=1, coalesce=True,
+            run_matcher,
+            CronTrigger(hour=4, minute=30),
+            args=[
+                engine,
+                claude,
+                settings.matcher_batch_size,
+                settings.matcher_confidence_threshold,
+                settings.claude_model,
+            ],
+            id="matcher",
+            max_instances=1,
+            coalesce=True,
         )
 
         scheduler.start()

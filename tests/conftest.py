@@ -1,6 +1,7 @@
+from pathlib import Path
+
 import pytest
 import structlog
-from pathlib import Path
 
 
 @pytest.fixture

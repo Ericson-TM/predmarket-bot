@@ -1,6 +1,4 @@
 import json
-import logging
-from io import StringIO
 
 from predmarket_bot.logging_setup import configure_logging, strip_secrets_processor
 
@@ -25,6 +23,7 @@ def test_strip_secrets_processor_removes_sensitive_keys():
 def test_configure_logging_emits_json(capsys):
     configure_logging("INFO")
     import structlog
+
     log = structlog.get_logger()
     log.info("test_event", foo="bar", api_key="secret")
 

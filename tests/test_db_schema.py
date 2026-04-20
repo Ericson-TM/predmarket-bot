@@ -1,8 +1,9 @@
-import pytest
 from pathlib import Path
+
+import pytest
 from sqlalchemy import text
 
-from predmarket_bot.db.session import init_db, get_engine
+from predmarket_bot.db.session import get_engine, init_db
 
 
 def test_init_db_creates_all_tables(tmp_path: Path):

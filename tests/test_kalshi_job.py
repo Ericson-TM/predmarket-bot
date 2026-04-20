@@ -81,7 +81,7 @@ async def test_collector_upserts_markets_and_appends_snapshots(db_engine):
     assert snap_row.yes_bid == 0.63
     assert snap_row.yes_ask == 0.65
     assert snap_row.yes_price == pytest.approx(0.64)  # midpoint of 0.63 and 0.65
-    assert snap_row.no_price == pytest.approx(0.36)   # midpoint of no_bid=0.35 and no_ask=0.37
+    assert snap_row.no_price == pytest.approx(0.36)  # midpoint of no_bid=0.35 and no_ask=0.37
     assert snap_row.open_interest == 12000.0
 
 

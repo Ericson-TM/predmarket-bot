@@ -142,14 +142,22 @@ async def test_fetch_paginates_via_cursor():
 @respx.mock
 async def test_parse_error_is_logged_and_skipped(sample_response):
     # Add a malformed market inline (missing "title" — required field)
-    sample_response["markets"].append({
-        "ticker": "BAD-MKT",
-        "event_ticker": "BAD",
-        # "title" intentionally absent
-        "yes_ask": 50, "yes_bid": 48, "no_ask": 52, "no_bid": 50,
-        "volume": 10, "open_interest": 5,
-        "close_time": "2027-01-01T00:00:00Z", "category": "TEST", "status": "open",
-    })
+    sample_response["markets"].append(
+        {
+            "ticker": "BAD-MKT",
+            "event_ticker": "BAD",
+            # "title" intentionally absent
+            "yes_ask": 50,
+            "yes_bid": 48,
+            "no_ask": 52,
+            "no_bid": 50,
+            "volume": 10,
+            "open_interest": 5,
+            "close_time": "2027-01-01T00:00:00Z",
+            "category": "TEST",
+            "status": "open",
+        }
+    )
     respx.get("https://trading-api.kalshi.com/trade-api/v2/markets").mock(
         return_value=httpx.Response(200, json=sample_response)
     )

@@ -178,8 +178,7 @@ def _insert_candidate(
             # Row already existed — fetch its id so the opportunity can still be linked
             row = conn.execute(
                 text(
-                    "SELECT id FROM match_candidates"
-                    " WHERE polymarket_id = :pm AND kalshi_id = :ks"
+                    "SELECT id FROM match_candidates WHERE polymarket_id = :pm AND kalshi_id = :ks"
                 ),
                 {"pm": pm_id, "ks": ks_id},
             ).fetchone()
