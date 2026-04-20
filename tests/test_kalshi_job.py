@@ -20,6 +20,12 @@ def db_engine(tmp_path: Path):
 def _make_kalshi_market(
     external_id: str = "BTC-100K-JUL26",
     title: str = "Will BTC close above 100k Jul 2026?",
+    yes_bid: float | None = 0.63,
+    yes_ask: float | None = 0.65,
+    no_bid: float | None = 0.35,
+    no_ask: float | None = 0.37,
+    volume: float | None = 50000.0,
+    open_interest: float | None = 12000.0,
 ) -> KalshiMarket:
     return KalshiMarket(
         external_id=external_id,
@@ -27,12 +33,12 @@ def _make_kalshi_market(
         title=title,
         subtitle="Close above $100k",
         category="crypto",
-        yes_ask=0.65,
-        yes_bid=0.63,
-        no_ask=0.37,
-        no_bid=0.35,
-        volume=50000.0,
-        open_interest=12000.0,
+        yes_ask=yes_ask,
+        yes_bid=yes_bid,
+        no_ask=no_ask,
+        no_bid=no_bid,
+        volume=volume,
+        open_interest=open_interest,
         end_date="2026-07-31T23:59:59Z",
         raw={"ticker": external_id},
     )
@@ -60,6 +66,23 @@ async def test_collector_upserts_markets_and_appends_snapshots(db_engine):
     assert market_count == 1
     assert snapshot_count == 2
     assert title_in_db == "Updated Title"
+
+    with db_engine.connect() as conn:
+        snap_row = conn.execute(
+            text("""
+                SELECT yes_bid, yes_ask, yes_price, no_price, open_interest, volume
+                FROM market_snapshots
+                ORDER BY captured_at ASC
+                LIMIT 1
+            """)
+        ).fetchone()
+
+    # Verify yes_bid/yes_ask mapping, midpoint calculation, and open_interest value
+    assert snap_row.yes_bid == 0.63
+    assert snap_row.yes_ask == 0.65
+    assert snap_row.yes_price == pytest.approx(0.64)  # midpoint of 0.63 and 0.65
+    assert snap_row.no_price == pytest.approx(0.36)   # midpoint of no_bid=0.35 and no_ask=0.37
+    assert snap_row.open_interest == 12000.0
 
 
 @pytest.mark.asyncio
@@ -111,3 +134,22 @@ async def test_collector_empty_markets_no_writes(db_engine):
 
     assert market_count == 0
     assert snapshot_count == 0
+
+
+@pytest.mark.asyncio
+async def test_collector_none_bid_ask_yields_null_midpoint(db_engine):
+    market = _make_kalshi_market(yes_bid=None, yes_ask=None, no_bid=None, no_ask=None)
+    mock_client = AsyncMock()
+    mock_client.fetch_open_markets.return_value = [market]
+
+    await run_kalshi_collector(mock_client, db_engine)
+
+    with db_engine.connect() as conn:
+        snap = conn.execute(
+            text("SELECT yes_price, no_price, yes_bid, yes_ask FROM market_snapshots")
+        ).fetchone()
+
+    assert snap.yes_price is None
+    assert snap.no_price is None
+    assert snap.yes_bid is None
+    assert snap.yes_ask is None

@@ -84,12 +84,18 @@ def _upsert_market_and_snapshot(engine: Engine, m: KalshiMarket, captured_at: da
                 "title": m.title,
                 "subtitle": m.subtitle,
                 "category": m.category,
+                # Phase 0: Kalshi markets are treated as binary YES/NO only.
+                # Multi-outcome markets (e.g. ranked-choice) are filtered out
+                # in the pre-filter (Task 10).
                 "outcomes": json.dumps(["Yes", "No"]),
                 "end_date": m.end_date,
                 "raw": json.dumps(m.raw),
                 "ts": captured_at,
             },
         )
+        # NOTE: market_snapshots schema only carries yes-side raw bid/ask (yes_bid, yes_ask).
+        # no_bid/no_ask from the Kalshi market model are intentionally not persisted.
+        # no_price is stored as the midpoint derived from no_bid/no_ask above.
         conn.execute(
             text(
                 """
