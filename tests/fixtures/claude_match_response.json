@@ -1,0 +1,20 @@
+{
+  "results": [
+    {
+      "pair_index": 0,
+      "classification": "match",
+      "confidence": 0.92,
+      "similarities": ["Both ask about Bitcoin hitting $100k", "Same timeframe (mid-2026)"],
+      "differences": ["Polymarket uses exact date, Kalshi uses end-of-month"],
+      "reasoning": "Strong semantic match on event + timeframe, minor resolution-criteria drift"
+    },
+    {
+      "pair_index": 1,
+      "classification": "no_match",
+      "confidence": 0.88,
+      "similarities": ["Both political"],
+      "differences": ["Different candidates, different years"],
+      "reasoning": "Unrelated political events"
+    }
+  ]
+}
