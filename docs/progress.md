@@ -1,7 +1,7 @@
 # predmarket-bot — Progress Log
 
 **Last updated:** 2026-04-20 (Tag 2)
-**Aktueller Stand:** 12 von 20 Tasks (Phase 0). Clients + Collectors + Matcher-Pipeline (Pre-Filter, Prompt, Job) fertig.
+**Aktueller Stand:** 20 von 20 Tasks (Phase 0) — Implementation komplett. **Offen:** `gh repo create` + `git push` (externe Aktion, User-Confirm pending) + Coolify-Deployment (deferred).
 
 ## Referenzen
 
@@ -27,9 +27,16 @@
 | 10: Matcher Pre-Filter | ✅ DONE | `4e716d9`, `0e5a274` | DATE_WINDOW=14d, CATEGORY_MAPPING (Kalshi UPPER→lowercase), STOPWORDS frozenset, MarketRef frozen dataclass, excluded_pairs als (pm_id, ks_id) |
 | 11: Matcher Prompt Module | ✅ DONE | `441ce39` | Einfache Extraktion von `build_user_content` nach matcher/prompt.py (shared zwischen Claude-Client und Task 12 Job) |
 | 12: Matcher Job Orchestration | ✅ DONE | `d1a38a5`, `701ad61` | Fix: INSERT OR IGNORE + SELECT-fallback in `_insert_candidate` (C1), Market-Meta scoped auf is_closed=0, `_insert_opportunity` try/except, test-strengthening (DB-count + survivor-identity + no-partial-state) |
-| 13–20 | pending | — | — |
+| 13: Analyzer (spread + fees) | ✅ DONE | `c34a879` | Pure functions: `compute_peak_spread` (nearest-ts pairing, max_drift=90min) + `is_profitable_after_fees` (Phase-0 approximation, Kalshi-contracts=position_usd als lower-bound) |
+| 14: Opportunity Report Notebook | ✅ DONE | `10018e3` | marimo/pandas Script, `sys.path.insert`-hack entfernt (Package installiert), Exit-Kriterien-Check (≥10 opps, ≥5 profitable, ≥1 spread>3%) |
+| 15: Maintenance Jobs | ✅ DONE | `8586d26` | `mark_closed_markets` (injectable now), `heartbeat`, `check_integrity` (.fetchall() statt .scalar() für PRAGMA integrity_check). Test mit `structlog.testing.capture_logs` |
+| 16: Main Entry + APScheduler | ✅ DONE | `58b1755` | AsyncExitStack für alle 3 Clients (inkl. claude.aclose), Signal-Handler POSIX + Windows-Fallback, 6 Cron-Jobs (pm:03, ks:07, mark_closed:00, heartbeat*/15, integrity 3:15, matcher 4:30) |
+| 17: E2E Pipeline Test | ✅ DONE | `c67096a` | Full Pipeline mit mocked Clients: collector → matcher → opportunities. Fix: Kalshi end_date 2026-07-10 (statt -15) um in 14-day DATE_WINDOW zu bleiben |
+| 18: Dockerfile + .dockerignore | ✅ DONE | `9295b08` | Multi-stage (builder + runtime), non-root appuser (uid 1000), /data Volume, docker build NICHT getestet (Windows + deferred bis Coolify) |
+| 19: docker-compose + CI | ✅ DONE | `7e7cb76`, `8906b41` | Commit A: ruff --fix + ruff format über gesamte Codebase (16 files, 181+/113-). Commit B: docker-compose.yml + .github/workflows/ci.yml. mypy aus CI entfernt mit TODO-Kommentar (4 known errors, deferred) |
+| 20: Docs (README + DEPLOYMENT) | ✅ DONE | `5b73c8f` | Comprehensive README, DEPLOYMENT.md (Coolify 5 steps, backups, monitoring, incident playbook). **Step 5 (`gh repo create` + push) nicht ausgeführt — User-Confirm pending** |
 
-**Tests:** 60 passed (Stand nach Task 12 Fix-Cycle). Volle Suite bleibt grün nach jedem Task.
+**Tests:** 70 passed (Stand nach Task 20). Volle Suite bleibt grün nach jedem Task.
 
 **Preexisting Tech Debt (nicht von Task 6 eingeführt, aber dokumentieren):**
 - 4 mypy Errors (session.py missing annotation, logging_setup.py processor Signatur, 2x `no-any-return` in Client `_fetch_page` / `_fetch_open_markets`)
@@ -57,13 +64,13 @@
 - [ ] **Coolify-Deployment** — in Task 20 dokumentiert, aber explizit deferred ("eins nach dem anderen" — User-Feedback).
 - [ ] **Anthropic API Key für predmarket-bot** — wird ebenfalls erst bei Deployment gebraucht.
 
-## Nächster Schritt (Task 13 starten)
+## Nächster Schritt (Deployment-Phase)
 
-**Task 13: Analyzer (spread + fees)**:
-- `src/predmarket_bot/analyzer/opportunity.py`
-- Berechnet Spread und Netto-Gewinn nach Fees für jede `opportunity`-Row
-- Schema: opportunities bekommen Felder wie `spread`, `net_profit` (oder in separater Analyzer-Tabelle?)
-- Plan in `C:/Eric/docs/superpowers/plans/2026-04-19-predmarket-bot-phase0.md` konsultieren für genaue Signatur
+**Pending:**
+1. **User-Confirm:** `gh repo create Ericson-TM/predmarket-bot --public` + `git push -u origin main`. Memory-Notiz sagt User bevorzugt Gitea für andere Projekte — klären ob predmarket-bot Ausnahme ist (Plan spec'd GitHub explizit).
+2. **Coolify-Deployment:** wenn Repo public ist, via `DEPLOYMENT.md` durchziehen.
+3. **Tech-Debt-Housekeeping-Task (separat):** 4 mypy-Errors fixen (session.py annotation, logging_setup.py processor sig, 2x no-any-return in clients) + mypy-Step wieder in CI aktivieren.
+4. **Phase 0 Collection-Phase:** nach Deployment 2-3 Wochen Datensammlung → dann `uv run --extra analysis python notebooks/opportunity_report.py` → Exit-Kriterien evaluieren.
 
 **Bekannte Plan-Template-Risiken (aus Tasks 5/6/7 Learnings):**
 - Strict-async Tests brauchen `@pytest.mark.asyncio`
