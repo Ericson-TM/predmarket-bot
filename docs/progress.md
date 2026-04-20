@@ -1,7 +1,8 @@
 # predmarket-bot — Progress Log
 
 **Last updated:** 2026-04-20 (Tag 2)
-**Aktueller Stand:** 20 von 20 Tasks (Phase 0) — Implementation komplett. **Offen:** `gh repo create` + `git push` (externe Aktion, User-Confirm pending) + Coolify-Deployment (deferred).
+**Aktueller Stand:** 20 von 20 Tasks (Phase 0) — Implementation komplett + auf GitHub gepushed (`github.com/Ericson-TM/predmarket-bot`, public, 35 Commits, HEAD `aa20db4`).
+**Deployment pausiert** — vor Coolify muss erst der Kalshi-Client-Auth gefixt werden (siehe "Kalshi Auth Mismatch" unten). User nimmt das später wieder auf.
 
 ## Referenzen
 
@@ -64,13 +65,31 @@
 - [ ] **Coolify-Deployment** — in Task 20 dokumentiert, aber explizit deferred ("eins nach dem anderen" — User-Feedback).
 - [ ] **Anthropic API Key für predmarket-bot** — wird ebenfalls erst bei Deployment gebraucht.
 
-## Nächster Schritt (Deployment-Phase)
+## Kalshi Auth Mismatch (BLOCKER für Deployment)
 
-**Pending:**
-1. **User-Confirm:** `gh repo create Ericson-TM/predmarket-bot --public` + `git push -u origin main`. Memory-Notiz sagt User bevorzugt Gitea für andere Projekte — klären ob predmarket-bot Ausnahme ist (Plan spec'd GitHub explizit).
-2. **Coolify-Deployment:** wenn Repo public ist, via `DEPLOYMENT.md` durchziehen.
-3. **Tech-Debt-Housekeeping-Task (separat):** 4 mypy-Errors fixen (session.py annotation, logging_setup.py processor sig, 2x no-any-return in clients) + mypy-Step wieder in CI aktivieren.
-4. **Phase 0 Collection-Phase:** nach Deployment 2-3 Wochen Datensammlung → dann `uv run --extra analysis python notebooks/opportunity_report.py` → Exit-Kriterien evaluieren.
+**Problem entdeckt kurz vor Deploy (2026-04-20):** unser `KalshiClient` setzt `Authorization: Bearer <api_key>` (kalshi.py:47). Das funktioniert mit unseren respx-Mocks, aber Kalshi's echte v2-API (2024+) nutzt RSA-signed Requests mit drei Headers:
+- `KALSHI-ACCESS-KEY` (Key-ID, public identifier)
+- `KALSHI-ACCESS-TIMESTAMP` (ms)
+- `KALSHI-ACCESS-SIGNATURE` (RSA-SHA256 über `timestamp+method+path`, private key Sig)
+
+**Was vor Deploy gebraucht wird:**
+1. Kalshi-Dashboard checken: welche Auth-Variante ist aktuell? (User hat's noch nicht aufgemacht)
+2. Client umbauen auf RSA-Signing (wahrscheinlich), Private-Key-Handling via Config (`.env`: KALSHI_PRIVATE_KEY_PATH oder inline PEM)
+3. Tests anpassen: respx kann RSA-Signatur verifizieren, oder Test-Mock matched nur Key-ID-Header
+4. `cryptography`-Dependency ergänzen (RSA-Signing)
+
+Geschätzt 1-2h Arbeit für einen kompletten Task.
+
+## Nächster Schritt (wenn Deploy wieder aufgenommen wird)
+
+1. Kalshi-Auth fixen (s.o.)
+2. Coolify-Deployment via `DEPLOYMENT.md` — Repo ist public, Dockerfile + compose liegen
+3. Tech-Debt-Housekeeping (separat): 4 mypy-Errors fixen + mypy-Step wieder in CI aktivieren
+4. Nach Deployment: 2-3 Wochen Sammlung → `uv run --extra analysis python notebooks/opportunity_report.py` → Exit-Kriterien evaluieren
+
+## Projekt-Pivot (2026-04-20)
+
+User denkt über einen zweiten Trading-Bot nach: Crypto (BTC/ETH via Binance) oder S&P 500, mit Claude als selbstlernendem Trader der Wissen in md-Dateien persistiert. Tendenz zu Crypto (24/7-Daten, höhere Vola, 5× mehr Trading-Zeit über 2-Wochen-Test). Spec noch offen. predmarket-bot soll parallel laufen sobald Kalshi-Auth gefixt ist — liefert zwar keine direkten Signale für Crypto-Trader, aber sammelt Arbitrage-Daten die für einen zukünftigen dritten Bot nützlich sein könnten.
 
 **Bekannte Plan-Template-Risiken (aus Tasks 5/6/7 Learnings):**
 - Strict-async Tests brauchen `@pytest.mark.asyncio`
